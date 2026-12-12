@@ -18,6 +18,7 @@
     font-family:"SF Arabic","Segoe UI","Noto Naskh Arabic","Tahoma",system-ui,sans-serif;
     display:flex; justify-content:center;
   }
+  .spacer{flex:1 0 auto}
   .app{width:100%; max-width:560px; height:100dvh; display:flex; flex-direction:column; background:var(--bg);
        border-inline:1px solid var(--line)}
   header{
@@ -37,15 +38,15 @@
        background-image:radial-gradient(circle at 20% 0%, #12222b 0%, transparent 45%)}
   .day{align-self:center; font-size:11px; color:var(--muted); background:#182229; padding:4px 10px; border-radius:8px; margin-bottom:4px}
   .row{display:flex; width:100%}
-  .row.me{justify-content:flex-start}
-  .row.her{justify-content:flex-end}
+  .row.me{justify-content:flex-end}
+  .row.her{justify-content:flex-start}
   .bubble{
     max-width:82%; padding:9px 12px; border-radius:12px; font-size:14.5px; line-height:1.55;
     white-space:pre-wrap; word-wrap:break-word; position:relative;
     box-shadow:0 1px 1px rgba(0,0,0,.25);
   }
-  .me .bubble{background:var(--in); border-top-right-radius:4px}
-  .her .bubble{background:var(--out); border-top-left-radius:4px}
+  .me .bubble{background:var(--out); border-top-left-radius:4px}
+  .her .bubble{background:var(--in); border-top-right-radius:4px}
   .meta{display:block; font-size:10.5px; color:rgba(233,237,239,.5); margin-top:4px; text-align:left; direction:ltr}
   .typing{display:flex; gap:4px; align-items:center; padding:12px 14px}
   .typing i{width:6px;height:6px;border-radius:50%;background:#8696a0;display:block;animation:b 1.2s infinite}
@@ -158,6 +159,7 @@ async function directReply(history){
 
   function render(){
     log.innerHTML = '';
+    var sp = document.createElement('div'); sp.className = 'spacer'; log.appendChild(sp);
     if (!msgs.length) {
       var d = document.createElement('div'); d.className='day'; d.textContent='الروم فاضي — ابدأ الكلام';
       log.appendChild(d);
