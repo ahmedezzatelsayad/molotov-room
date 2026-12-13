@@ -272,6 +272,27 @@
       setMe({name:d.name, role:d.role}); hideGate(); render(); poll(); ta.focus();
     } catch(e) { err.style.display='block'; err.textContent = e.message; lb.disabled = false; }
   });
+  var renameBtn = document.getElementById('rename');
+  if (renameBtn) renameBtn.addEventListener('click', async function(){
+    if (!token) return;
+    var nn = window.prompt('الاسم الجديد اللي تحب يظهر في الروم:', me ? me.name : '');
+    if (nn === null) return;
+    nn = nn.trim();
+    if (!nn) return;
+    renameBtn.disabled = true;
+    try {
+      var r = await fetch(API + '/rename', {method:'POST', headers:{'content-type':'application/json','x-room-key':key,'x-token':token}, body: JSON.stringify({name: nn, token: token})});
+      var d = await r.json();
+      if (!r.ok) {
+        var em = {name_taken:'الاسم ده مستخدم بالفعل — اختار اسم تاني', name_is_role:'الاسم ده دور في الروم — اختار اسم تاني', name_required:'اكتب اسم', not_approved:'مش قادر أعدّل دلوقتي — جرّب تدخل تاني'};
+        throw new Error(em[d.error] || 'مش قادر أعدّل الاسم دلوقتي');
+      }
+      setMe({name: d.name, role: d.role});
+      alert('تم. اسمك بقى «' + d.name + '» — رسايلك الجديدة هتظهر بالاسم ده.');
+    } catch(e) { alert(e.message); }
+    renameBtn.disabled = false;
+  });
+
   document.getElementById('toLogin').addEventListener('click', function(){ showCard('login'); });
   document.getElementById('toJoin').addEventListener('click', function(){ showCard('join'); });
 
