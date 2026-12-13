@@ -234,7 +234,8 @@
     try {
       var r = await fetch(API + '/verify', {method:'POST', headers:{'content-type':'application/json','x-room-key':key}, body: JSON.stringify({member_id: memberId, code: pc.value.trim(), pin: pp.value.trim()})});
       var d = await r.json();
-      if (!r.ok) throw new Error(d.error === 'bad_code' ? 'الكود غلط' : (d.error === 'pin_short' ? 'الـPIN لازم ٤ أرقام على الأقل' : 'مش قادر أأكد دلوقتي'));
+      var map = {bad_code:'الكود غلط', code_used:'الكود ده استُخدم قبل كده — اطلب كود جديد', code_expired:'الكود منتهي (صلاحيته ٢٤ ساعة) — اطلب كود جديد', pin_short:'الـPIN لازم ٤ أرقام على الأقل'};
+      if (!r.ok) throw new Error(map[d.error] || 'مش قادر أأكد دلوقتي');
       token = d.token; try { localStorage.setItem('mr.token.v1', token); } catch(e){}
       setMe({name:d.name, role:d.role}); hideGate(); render(); poll(); ta.focus();
     } catch(e) { err.style.display='block'; err.textContent = e.message; vb.disabled = false; }
