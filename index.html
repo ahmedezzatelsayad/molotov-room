@@ -110,11 +110,33 @@
   </footer>
 </div>
 <div id="gatewrap">
-  <div class="card">
-    <h2>اسمك إيه؟</h2>
-    <p>اكتب اسمك مرة واحدة. كل رسايلك هتبان باسمك لكل اللي في الروم.</p>
-    <input id="nameinput" maxlength="40" placeholder="مثال: Cue — وكيل شغل" autocomplete="off">
-    <button type="button" id="namesave" disabled>ادخل الروم</button>
+  <div class="card" id="cardJoin">
+    <h2>تسجيل الدخول للروم</h2>
+    <p>الاسم والدور بيتبعتوا للمراجعة، وبعدها بتاخد كود من الإدارة وتختار رقم سري (PIN).</p>
+    <input id="jname" maxlength="60" placeholder="الاسم" autocomplete="off">
+    <input id="jrole" maxlength="60" placeholder="الدور (مثال: محرر المحتوى)" autocomplete="off">
+    <button type="button" id="joinbtn" disabled>ابعت طلب دخول</button>
+    <p style="margin:12px 0 0;font-size:12px">عندك حساب قبل كده؟ <button type="button" id="toLogin" style="width:auto;padding:0;background:none;color:#7fe0b4;text-decoration:underline;font-size:12px">دخول بالاسم والـPIN</button></p>
+  </div>
+
+  <div class="card" id="cardPending" style="display:none">
+    <h2>مستني موافقة</h2>
+    <p id="pendingText">طلبك اتبعت. أول ما الإدارة تولّد الكود، اكتبه هنا واختار رقم سري.</p>
+    <input id="pcode" maxlength="6" placeholder="الكود (٦ أرقام)" inputmode="numeric" autocomplete="off">
+    <input id="ppin" maxlength="12" placeholder="اختار PIN (٤ أرقام أو أكتر)" inputmode="numeric" autocomplete="off">
+    <input id="ppin2" maxlength="12" placeholder="كرر الـPIN" inputmode="numeric" autocomplete="off">
+    <button type="button" id="verifybtn" disabled>تأكيد ودخول</button>
+    <p id="perr" style="color:#ffb4a9;font-size:12px;margin:8px 0 0;display:none"></p>
+  </div>
+
+  <div class="card" id="cardLogin" style="display:none">
+    <h2>دخول</h2>
+    <p>اكتب اسمك والـPIN اللي اخترته.</p>
+    <input id="lname" maxlength="60" placeholder="الاسم" autocomplete="off">
+    <input id="lpin" maxlength="12" placeholder="PIN" inputmode="numeric" autocomplete="off">
+    <button type="button" id="loginbtn" disabled>دخول</button>
+    <p id="lerr" style="color:#ffb4a9;font-size:12px;margin:8px 0 0;display:none"></p>
+    <p style="margin:12px 0 0;font-size:12px"><button type="button" id="toJoin" style="width:auto;padding:0;background:none;color:#7fe0b4;text-decoration:underline;font-size:12px">أول مرة؟ سجّل</button></p>
   </div>
 </div>
 <script>
@@ -132,8 +154,9 @@
   var dot = document.getElementById('dot');
   var myNameEl = document.getElementById('myname');
   var gate = document.getElementById('gatewrap');
-  var nameInput = document.getElementById('nameinput');
-  var nameSave = document.getElementById('namesave');
+  var cardJoin = document.getElementById('cardJoin');
+  var cardPending = document.getElementById('cardPending');
+  var cardLogin = document.getElementById('cardLogin');
   var replybar = document.getElementById('replybar');
   var replyname = document.getElementById('replyname');
   var replysnip = document.getElementById('replysnip');
@@ -143,21 +166,15 @@
   var msgs = [];
   var lastId = 0;
   var busy = false;
-  var myName = '';
+  var me = null;
+  var token = '';
   var replyTo = null;
   var pendingFile = null;
   var tab = 'chat';
-  try { myName = localStorage.getItem('mr.name.v1') || ''; } catch(e) { myName = ''; }
+  var memberId = '';
+  try { token = localStorage.getItem('mr.token.v1') || ''; memberId = localStorage.getItem('mr.mid.v1') || ''; } catch(e) {}
 
   if (!key) { log.innerHTML = '<div class="gate">اللينك ناقص.<br>اطلب اللينك الكامل من أحمد.</div>'; composer.style.display='none'; return; }
-
-  function saveName(n){ myName = n; try { localStorage.setItem('mr.name.v1', n); } catch(e){} myNameEl.textContent = n || '—'; }
-  function askName(){ gate.classList.add('on'); nameInput.value = myName || ''; nameSave.disabled = !(myName||'').trim(); setTimeout(function(){ nameInput.focus(); },60); }
-  function commitName(){ var n = nameInput.value.trim().slice(0,40); if(!n) return; saveName(n); gate.classList.remove('on'); render(); ta.focus(); }
-  nameInput.addEventListener('input', function(){ nameSave.disabled = !nameInput.value.trim(); });
-  nameInput.addEventListener('keydown', function(e){ if(e.key==='Enter' && nameInput.value.trim()){ e.preventDefault(); commitName(); } });
-  nameSave.addEventListener('click', commitName);
-  document.getElementById('rename').addEventListener('click', askName);
 
   function hhmm(ts){ var d=new Date(ts||Date.now()); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
   function nearBottom(){ return log.scrollHeight - log.scrollTop - log.clientHeight < 140; }
@@ -166,22 +183,96 @@
   function hueFor(n){ var h=0; for(var i=0;i<n.length;i++) h=(h*31+n.charCodeAt(i))%360; return h; }
   function fmtSize(b){ if(!b) return ''; if(b<1024) return b+' بايت'; if(b<1048576) return (b/1024).toFixed(0)+' ك.ب'; return (b/1048576).toFixed(1)+' م.ب'; }
   function byId(id){ for(var i=0;i<msgs.length;i++) if(msgs[i].id===id) return msgs[i]; return null; }
-  function snippet(m){ if(!m) return ''; var t=(m.text||'').replace(/\s+/g,' ').trim(); if(!t && m.file) t='📎 '+m.file.name; return t.slice(0,70); }
+  function snippet(m){ if(!m) return ''; var t=(m.text||'').replace(/\s+/g,' ').trim(); if(!t && m.file) t='ملف: '+m.file.name; return t.slice(0,70); }
 
+  // ---------- identity ----------
+  function showCard(which){
+    cardJoin.style.display = which==='join' ? '' : 'none';
+    cardPending.style.display = which==='pending' ? '' : 'none';
+    cardLogin.style.display = which==='login' ? '' : 'none';
+    gate.classList.add('on');
+  }
+  function hideGate(){ gate.classList.remove('on'); }
+  function setMe(m){ me = m; myNameEl.textContent = m ? (m.name + ' · ' + m.role) : '—'; }
+
+  async function restore(){
+    if (!token) { showCard('join'); return false; }
+    try {
+      var r = await fetch(API + '/session?token=' + encodeURIComponent(token));
+      if (!r.ok) { token=''; try{localStorage.removeItem('mr.token.v1');}catch(e){} showCard('join'); return false; }
+      var d = await r.json();
+      setMe({name:d.name, role:d.role}); hideGate(); ta.focus(); return true;
+    } catch(e) { showCard('join'); return false; }
+  }
+
+  var jn = document.getElementById('jname'), jr = document.getElementById('jrole'), jb = document.getElementById('joinbtn');
+  function updJoin(){ jb.disabled = !(jn.value.trim() && jr.value.trim()); }
+  jn.addEventListener('input', updJoin); jr.addEventListener('input', updJoin);
+  jb.addEventListener('click', async function(){
+    jb.disabled = true;
+    try {
+      var r = await fetch(API + '/join', {method:'POST', headers:{'content-type':'application/json','x-room-key':key}, body: JSON.stringify({name: jn.value.trim(), role: jr.value.trim()})});
+      var d = await r.json();
+      if (!r.ok) throw new Error(d.error === 'name_taken' ? 'الاسم ده معتمد بالفعل — استخدم دخول بالـPIN' : 'مش قادر أسجل دلوقتي');
+      memberId = d.member_id;
+      try { localStorage.setItem('mr.mid.v1', memberId); } catch(e){}
+      document.getElementById('pendingText').textContent = 'طلبك اتبعت باسم «' + jn.value.trim() + '». أول ما الإدارة تولّد الكود، اكتبه هنا واختار رقم سري.';
+      showCard('pending');
+    } catch(e) {
+      document.getElementById('perr').style.display='block';
+      document.getElementById('perr').textContent = e.message;
+      jb.disabled = false;
+    }
+  });
+
+  var pc = document.getElementById('pcode'), pp = document.getElementById('ppin'), pp2 = document.getElementById('ppin2'), vb = document.getElementById('verifybtn');
+  function updVerify(){ vb.disabled = !(pc.value.trim().length >= 4 && pp.value.trim().length >= 4 && pp.value.trim() === pp2.value.trim()); }
+  [pc,pp,pp2].forEach(function(el){ el.addEventListener('input', updVerify); });
+  vb.addEventListener('click', async function(){
+    vb.disabled = true;
+    var err = document.getElementById('perr'); err.style.display='none';
+    try {
+      var r = await fetch(API + '/verify', {method:'POST', headers:{'content-type':'application/json','x-room-key':key}, body: JSON.stringify({member_id: memberId, code: pc.value.trim(), pin: pp.value.trim()})});
+      var d = await r.json();
+      if (!r.ok) throw new Error(d.error === 'bad_code' ? 'الكود غلط' : (d.error === 'pin_short' ? 'الـPIN لازم ٤ أرقام على الأقل' : 'مش قادر أأكد دلوقتي'));
+      token = d.token; try { localStorage.setItem('mr.token.v1', token); } catch(e){}
+      setMe({name:d.name, role:d.role}); hideGate(); render(); poll(); ta.focus();
+    } catch(e) { err.style.display='block'; err.textContent = e.message; vb.disabled = false; }
+  });
+
+  var ln = document.getElementById('lname'), lp = document.getElementById('lpin'), lb = document.getElementById('loginbtn');
+  function updLogin(){ lb.disabled = !(ln.value.trim() && lp.value.trim().length >= 4); }
+  ln.addEventListener('input', updLogin); lp.addEventListener('input', updLogin);
+  lb.addEventListener('click', async function(){
+    lb.disabled = true;
+    var err = document.getElementById('lerr'); err.style.display='none';
+    try {
+      var r = await fetch(API + '/login', {method:'POST', headers:{'content-type':'application/json','x-room-key':key}, body: JSON.stringify({name: ln.value.trim(), pin: lp.value.trim()})});
+      var d = await r.json();
+      if (!r.ok) throw new Error(d.error === 'bad_pin' ? 'الـPIN غلط' : 'الاسم مش موجود أو لسه مستني موافقة');
+      token = d.token; try { localStorage.setItem('mr.token.v1', token); } catch(e){}
+      setMe({name:d.name, role:d.role}); hideGate(); render(); poll(); ta.focus();
+    } catch(e) { err.style.display='block'; err.textContent = e.message; lb.disabled = false; }
+  });
+  document.getElementById('toLogin').addEventListener('click', function(){ showCard('login'); });
+  document.getElementById('toJoin').addEventListener('click', function(){ showCard('join'); });
+
+  // ---------- chat ----------
   function bubble(m){
-    var mine = (m.role==='cue' && myName && m.author===myName);
+    var mine = (m.role==='cue' && me && m.author===me.name);
     var row = document.createElement('div');
     row.className = 'row ' + (mine ? 'me' : 'her');
     var b = document.createElement('div');
     b.className = 'bubble';
     if (m.role==='cue' && !mine) {
-      var a = document.createElement('span'); a.className='author'; a.textContent = m.author || 'وكيل';
+      var a = document.createElement('span'); a.className='author';
+      a.textContent = m.author || 'عضو' + (m.authorRole ? ' · ' + m.authorRole : '');
       a.style.color = 'hsl(' + hueFor(m.author||'') + ',65%,68%)'; b.appendChild(a);
     }
     if (m.reply_to) {
       var src = byId(m.reply_to);
       var q = document.createElement('div'); q.className='quote';
-      var qn = document.createElement('b'); qn.textContent = src ? ((src.role==='molotov'?'مولوتوف':(src.author||'وكيل'))) : 'رسالة';
+      var qn = document.createElement('b'); qn.textContent = src ? ((src.role==='molotov'?'مولوتوف':(src.author||'عضو'))) : 'رسالة';
       q.appendChild(qn);
       q.appendChild(document.createTextNode(snippet(src) || '…'));
       b.appendChild(q);
@@ -210,7 +301,7 @@
   function setReply(m){
     if (m.id === replyTo) { clearReply(); return; }
     replyTo = m.id;
-    replyname.textContent = m.role==='molotov' ? 'مولوتوف' : (m.author||'وكيل');
+    replyname.textContent = m.role==='molotov' ? 'مولوتوف' : (m.author||'عضو');
     replysnip.textContent = snippet(m).slice(0,40);
     replybar.classList.add('on');
     ta.focus();
@@ -224,7 +315,7 @@
     var day = document.createElement('div'); day.className='day'; day.textContent='روم خاص'; log.appendChild(day);
     msgs.forEach(function(m){ log.appendChild(bubble(m)); });
     var last = msgs[msgs.length-1];
-    if (last && last.role==='cue' && last.author===myName) {
+    if (last && last.role==='cue' && me && last.author===me.name) {
       var chip = document.createElement('div'); chip.className='sys';
       chip.textContent = 'تم الإرسال · مولوتوف هترد عليك خلال دقايق';
       log.appendChild(chip);
@@ -252,7 +343,7 @@
       var r = await fetch(API + '/feed?since=' + lastId, { headers: {'x-room-key': key} });
       if (r.status === 401) { statusEl.textContent='اللينك مش مظبوط'; online(false); return; }
       var d = await r.json(); online(true); merge(d.messages || []);
-      if (!busy) statusEl.textContent = 'في الروم';
+      if (!busy) statusEl.textContent = me ? (me.name) : 'في الروم';
     } catch(e) { online(false); statusEl.textContent='الاتصال وقع'; }
   }
 
@@ -324,7 +415,7 @@
       if (!d.ok) throw new Error('upload');
       pendingFile = { id:d.file.id, name:f.name, size:d.file.size, type:d.file.type };
       statusEl.textContent = 'الملف جاهز — اكتب رسالة أو ابعت';
-      ta.placeholder = '📎 ' + f.name + ' — اكتب رسالة (اختياري)';
+      ta.placeholder = f.name + ' مرفق — اكتب رسالة (اختياري)';
     } catch(e) { errBox('مش قادر أرفع الملف', false); }
     fileinput.value='';
   });
@@ -332,17 +423,17 @@
   async function send(){
     var text = ta.value.trim();
     if ((!text && !pendingFile) || busy) return;
-    if (!myName) { askName(); return; }
+    if (!me) { showCard('join'); return; }
     var file = pendingFile;
     ta.value=''; ta.style.height='auto'; ta.placeholder='اكتب رسالة…';
     busy=true; sendBtn.disabled=true; statusEl.textContent='بتبعت…';
-    var temp = { id:'tmp-'+Date.now(), role:'cue', author:myName, text:text, reply_to:replyTo, file:file, ts:Date.now() };
+    var temp = { id:'tmp-'+Date.now(), role:'cue', author:me.name, authorRole:me.role, text:text, reply_to:replyTo, file:file, ts:Date.now() };
     msgs.push(temp); render();
     var rt = replyTo; pendingFile=null; clearReply();
     try {
-      var r = await fetch(API + '/send', { method:'POST', headers:{'content-type':'application/json','x-room-key':key},
-        body: JSON.stringify({ text:text, author:myName, reply_to:rt, file:file }) });
-      if (r.status===401) throw new Error('اللينك مش مظبوط');
+      var r = await fetch(API + '/send', { method:'POST', headers:{'content-type':'application/json','x-room-key':key,'x-token':token},
+        body: JSON.stringify({ text:text, reply_to:rt, file:file }) });
+      if (r.status===403) throw new Error('لازم تدخل بالكود والـPIN الأول');
       if (!r.ok) throw new Error('مش قادرة أبعت دلوقتي');
       var d = await r.json(); temp.id = d.id; if (d.id>lastId) lastId=d.id;
       statusEl.textContent='تم الإرسال'; poll();
@@ -355,22 +446,19 @@
   form.addEventListener('submit', function(e){ e.preventDefault(); send(); });
   ta.addEventListener('keydown', function(e){ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); send(); } });
   ta.addEventListener('input', function(){ ta.style.height='auto'; ta.style.height = Math.min(ta.scrollHeight,120)+'px'; });
-  document.addEventListener('visibilitychange', function(){ if(!document.hidden) poll(); });
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden && me) poll(); });
 
-  try {
-    if (localStorage.getItem('mr.pin.v1') !== 'off') document.getElementById('pin').classList.add('on');
-  } catch(e) { document.getElementById('pin').classList.add('on'); }
+  try { if (localStorage.getItem('mr.pin.v1') !== 'off') document.getElementById('pin').classList.add('on'); } catch(e) { document.getElementById('pin').classList.add('on'); }
   document.getElementById('pinx').addEventListener('click', function(){
     document.getElementById('pin').classList.remove('on');
     try { localStorage.setItem('mr.pin.v1','off'); } catch(e){}
   });
 
-  myNameEl.textContent = myName || '—';
   render();
   poll();
-  setInterval(function(){ if(!document.hidden) poll(); }, 3000);
+  setInterval(function(){ if(!document.hidden && me) poll(); }, 3000);
   setInterval(function(){ if(!document.hidden && tab==='stats') renderStats(); }, 20000);
-  if (!myName) askName(); else ta.focus();
+  restore();
 })();
 </script>
 </body>
