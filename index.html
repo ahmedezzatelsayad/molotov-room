@@ -261,10 +261,12 @@
       var h = document.createElement('div'); h.style.fontSize='13px'; h.style.color='#a9bcc4';
       h.textContent = 'إجمالي القناة' + (d.channel ? ' — ' + d.channel : '');
       head.appendChild(h);
+      if (d.note) { var nn = document.createElement('div'); nn.style.fontSize='11.5px'; nn.style.color='#7f97a1'; nn.style.marginTop='3px'; nn.textContent = d.note; head.appendChild(nn); }
       var big = document.createElement('div'); big.className='big';
       [['views','مشاهدة'],['likes','لايك'],['comments','تعليق']].forEach(function(p){
         var c = document.createElement('div');
-        var b = document.createElement('b'); b.textContent = (d.totals && d.totals[p[0]] ? d.totals[p[0]] : 0).toLocaleString('ar-EG');
+        var tv = d.totals ? d.totals[p[0]] : null;
+        var b = document.createElement('b'); b.textContent = (tv === null || tv === undefined) ? '—' : Number(tv).toLocaleString('ar-EG');
         var s = document.createElement('span'); s.textContent = p[1];
         c.appendChild(b); c.appendChild(s); big.appendChild(c);
       });
@@ -283,7 +285,8 @@
         a.appendChild(t);
         if (v.url) { var u = document.createElement('div'); u.className='u'; u.textContent = v.url; a.appendChild(u); }
         var n = document.createElement('div'); n.className='n';
-        [['مشاهدة', (v.views||0).toLocaleString('ar-EG')], ['لايك', (v.likes||0).toLocaleString('ar-EG')], ['تعليق', (v.comments||0).toLocaleString('ar-EG')]].forEach(function(p){
+        var show = function(x){ return (x === null || x === undefined) ? '—' : Number(x).toLocaleString('ar-EG'); };
+        [['مشاهدة', show(v.views)], ['لايك', show(v.likes)], ['تعليق', show(v.comments)]].forEach(function(p){
           var s = document.createElement('span'); s.textContent = p[1] + ' ' + p[0]; n.appendChild(s);
         });
         if (v.date) { var ds=document.createElement('span'); ds.textContent = v.date; n.appendChild(ds); }
