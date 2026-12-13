@@ -95,7 +95,7 @@
   <footer id="composer">
     <div class="replybar" id="replybar"><span>بترد على <b id="replyname">—</b>: <span id="replysnip"></span></span><button type="button" id="replycancel">×</button></div>
     <form id="f" autocomplete="off">
-      <label class="clip" for="fileinput" title="ارفع ملف">📎</label>
+      <label class="clip" for="fileinput" title="ارفع ملف"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M21 11.5l-8.5 8.5a5 5 0 01-7-7l9-9a3.5 3.5 0 015 5l-9 9a2 2 0 01-3-3l8-8"/></svg></label>
       <input id="fileinput" type="file" style="display:none">
       <textarea id="t" rows="1" placeholder="اكتب رسالة…" aria-label="رسالة"></textarea>
       <button class="send" id="s" type="submit" aria-label="إرسال"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 21l21-9L2 3v7l15 2-15 2v7z"/></svg></button>
@@ -186,7 +186,8 @@
       var fa = document.createElement('a');
       fa.className='filecard'; fa.href = API + '/file/' + encodeURIComponent(m.file.id) + '?k=' + encodeURIComponent(key) + '&dl=1';
       fa.target='_blank'; fa.rel='noopener';
-      var ico = document.createElement('div'); ico.className='ico'; ico.textContent='📄';
+      var ico = document.createElement('div'); ico.className='ico';
+      ico.innerHTML='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#7fe0b4" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5"/></svg>';
       var meta = document.createElement('div');
       var fn = document.createElement('div'); fn.className='fname'; fn.textContent = m.file.name;
       var fs = document.createElement('div'); fs.className='fsize'; fs.textContent = fmtSize(m.file.size) + ' · تنزيل';
@@ -282,8 +283,8 @@
         a.appendChild(t);
         if (v.url) { var u = document.createElement('div'); u.className='u'; u.textContent = v.url; a.appendChild(u); }
         var n = document.createElement('div'); n.className='n';
-        [['👁', (v.views||0).toLocaleString('ar-EG')], ['👍', (v.likes||0).toLocaleString('ar-EG')], ['💬', (v.comments||0).toLocaleString('ar-EG')]].forEach(function(p){
-          var s = document.createElement('span'); s.textContent = p[0] + ' ' + p[1]; n.appendChild(s);
+        [['مشاهدة', (v.views||0).toLocaleString('ar-EG')], ['لايك', (v.likes||0).toLocaleString('ar-EG')], ['تعليق', (v.comments||0).toLocaleString('ar-EG')]].forEach(function(p){
+          var s = document.createElement('span'); s.textContent = p[1] + ' ' + p[0]; n.appendChild(s);
         });
         if (v.date) { var ds=document.createElement('span'); ds.textContent = v.date; n.appendChild(ds); }
         a.appendChild(n);
