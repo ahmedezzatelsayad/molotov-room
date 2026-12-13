@@ -431,8 +431,8 @@
     msgs.push(temp); render();
     var rt = replyTo; pendingFile=null; clearReply();
     try {
-      var r = await fetch(API + '/send', { method:'POST', headers:{'content-type':'application/json','x-room-key':key,'x-token':token},
-        body: JSON.stringify({ text:text, reply_to:rt, file:file }) });
+      var r = await fetch(API + '/send', { method:'POST', headers:{'content-type':'application/json','x-room-key':key},
+        body: JSON.stringify({ text:text, reply_to:rt, file:file, token:token }) });
       if (r.status===403) throw new Error('لازم تدخل بالكود والـPIN الأول');
       if (!r.ok) throw new Error('مش قادرة أبعت دلوقتي');
       var d = await r.json(); temp.id = d.id; if (d.id>lastId) lastId=d.id;
