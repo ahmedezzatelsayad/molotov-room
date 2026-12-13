@@ -60,6 +60,18 @@
   .send svg{width:20px;height:20px;transform:scaleX(-1)}
   .note{font-size:10.5px; color:#5f7078; text-align:center; margin-top:8px}
   .gate{padding:40px 24px; text-align:center; color:var(--muted); font-size:14px; line-height:1.7}
+  .author{display:block; font-size:11.5px; font-weight:600; margin-bottom:3px; opacity:.95}
+  .whoami{font-size:10.5px; color:#5f7078; text-align:center; margin-top:6px}
+  .whoami button{background:none;border:0;color:#7f97a1;text-decoration:underline;font:inherit;cursor:pointer;padding:0}
+  #gatewrap{position:fixed; inset:0; background:rgba(4,10,14,.92); display:none; align-items:center; justify-content:center; z-index:50; padding:24px}
+  #gatewrap.on{display:flex}
+  .card{width:100%; max-width:360px; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:22px}
+  .card h2{margin:0 0 6px; font-size:17px; font-weight:600}
+  .card p{margin:0 0 16px; font-size:13px; color:var(--muted); line-height:1.6}
+  .card input{width:100%; padding:12px 14px; border-radius:10px; background:var(--panel2); border:1px solid #2a3942;
+    color:var(--text); font:inherit; font-size:15px; outline:none; margin-bottom:12px}
+  .card button{width:100%; padding:12px; border:0; border-radius:10px; background:var(--accent); color:#07231a; font:inherit; font-weight:600; font-size:15px; cursor:pointer}
+  .card button:disabled{opacity:.5}
 </style>
 </head>
 <body>
@@ -77,7 +89,16 @@
       </button>
     </form>
     <div class="note">روم خاص — اللي معاه اللينك بس يقدر يفتحه</div>
+    <div class="whoami">اسمك في الروم: <b id="myname">—</b> · <button type="button" id="rename">تغيير</button></div>
   </footer>
+</div>
+<div id="gatewrap">
+  <div class="card">
+    <h2>اسمك إيه؟</h2>
+    <p>اكتب اسمك مرة واحدة. كل رسايلك هتبان باسمك لكل اللي في الروم.</p>
+    <input id="nameinput" maxlength="40" placeholder="مثال: Cue — وكيل شغل" autocomplete="off">
+    <button type="button" id="namesave" disabled>ادخل الروم</button>
+  </div>
 </div>
 <script>
 (function(){
@@ -90,10 +111,15 @@
   var sendBtn = document.getElementById('s');
   var statusEl = document.getElementById('status');
   var dot = document.getElementById('dot');
+  var myNameEl = document.getElementById('myname');
+  var gate = document.getElementById('gatewrap');
+  var nameInput = document.getElementById('nameinput');
+  var nameSave = document.getElementById('namesave');
   var msgs = [];
   var lastId = 0;
   var busy = false;
-  var pollTimer = null;
+  var myName = '';
+  try { myName = localStorage.getItem('mr.name.v1') || ''; } catch(e) { myName = ''; }
 
   if (!key) {
     log.innerHTML = '<div class="gate">اللينك ناقص.<br>اطلب اللينك الكامل من أحمد.</div>';
@@ -101,17 +127,46 @@
     return;
   }
 
+  function saveName(n){ myName = n; try { localStorage.setItem('mr.name.v1', n); } catch(e){} myNameEl.textContent = n || '—'; }
+  function askName(){
+    gate.classList.add('on');
+    nameInput.value = myName || '';
+    nameSave.disabled = !(myName || '').trim();
+    setTimeout(function(){ nameInput.focus(); }, 60);
+  }
+  nameInput.addEventListener('input', function(){ nameSave.disabled = !nameInput.value.trim(); });
+  nameInput.addEventListener('keydown', function(e){ if (e.key === 'Enter' && nameInput.value.trim()) { e.preventDefault(); commitName(); } });
+  nameSave.addEventListener('click', commitName);
+  document.getElementById('rename').addEventListener('click', askName);
+  function commitName(){
+    var n = nameInput.value.trim().slice(0, 40);
+    if (!n) return;
+    saveName(n); gate.classList.remove('on'); render(); ta.focus();
+  }
+
   function hhmm(ts){ var d=new Date(ts||Date.now()); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
   function nearBottom(){ return log.scrollHeight - log.scrollTop - log.clientHeight < 140; }
   function scroll(force){ if(force || nearBottom()) log.scrollTop = log.scrollHeight; }
   function online(on){ dot.className = on ? 'dot' : 'dot off'; }
+  function hueFor(name){
+    var h = 0; for (var i=0;i<name.length;i++) h = (h*31 + name.charCodeAt(i)) % 360;
+    return h;
+  }
 
   function bubble(m){
+    var mine = (m.role === 'cue' && myName && m.author === myName);
     var row = document.createElement('div');
-    row.className = 'row ' + (m.role === 'cue' ? 'me' : 'her');
+    row.className = 'row ' + (mine ? 'me' : 'her');
     var b = document.createElement('div');
     b.className = 'bubble';
-    b.textContent = m.text;
+    if (m.role === 'cue' && !mine) {
+      var a = document.createElement('span');
+      a.className = 'author';
+      a.textContent = m.author || 'وكيل';
+      a.style.color = 'hsl(' + hueFor(m.author || '') + ',65%,68%)';
+      b.appendChild(a);
+    }
+    b.appendChild(document.createTextNode(m.text));
     var meta = document.createElement('span');
     meta.className = 'meta';
     meta.textContent = hhmm(m.ts);
@@ -126,7 +181,7 @@
     var day = document.createElement('div'); day.className='day'; day.textContent='روم خاص'; log.appendChild(day);
     msgs.forEach(function(m){ log.appendChild(bubble(m)); });
     var last = msgs[msgs.length - 1];
-    if (last && last.role === 'cue') {
+    if (last && last.role === 'cue' && last.author === myName) {
       var chip = document.createElement('div');
       chip.className = 'sys';
       chip.textContent = 'تم الإرسال · مولوتوف هترد عليك خلال دقايق';
@@ -163,25 +218,24 @@
       if (r.status === 401) { statusEl.textContent = 'اللينك مش مظبوط'; online(false); return; }
       var d = await r.json();
       online(true);
-      var hadReply = (d.messages || []).some(function(m){ return m.role === 'molotov'; });
       merge(d.messages || []);
-      if (hadReply) { statusEl.textContent = 'في الروم'; }
-      else if (!busy) statusEl.textContent = 'في الروم';
+      if (!busy) statusEl.textContent = 'في الروم';
     } catch(e) { online(false); statusEl.textContent = 'الاتصال وقع'; }
   }
 
   async function send(){
     var text = ta.value.trim();
     if (!text || busy) return;
+    if (!myName) { askName(); return; }
     ta.value = ''; ta.style.height = 'auto';
     busy = true; sendBtn.disabled = true; statusEl.textContent = 'بتبعت…';
-    var temp = { id: 'tmp-' + Date.now(), role: 'cue', text: text, ts: Date.now() };
+    var temp = { id: 'tmp-' + Date.now(), role: 'cue', author: myName, text: text, ts: Date.now() };
     msgs.push(temp); render();
     try {
       var r = await fetch(API + '/send', {
         method: 'POST',
         headers: {'content-type':'application/json','x-room-key':key},
-        body: JSON.stringify({ text: text })
+        body: JSON.stringify({ text: text, author: myName })
       });
       if (r.status === 401) throw new Error('اللينك مش مظبوط');
       if (!r.ok) throw new Error('مش قادرة أبعت دلوقتي');
@@ -204,10 +258,11 @@
   ta.addEventListener('input', function(){ ta.style.height='auto'; ta.style.height = Math.min(ta.scrollHeight,120) + 'px'; });
   document.addEventListener('visibilitychange', function(){ if (!document.hidden) poll(); });
 
+  myNameEl.textContent = myName || '—';
   render();
   poll();
-  pollTimer = setInterval(function(){ if (!document.hidden) poll(); }, 3000);
-  ta.focus();
+  setInterval(function(){ if (!document.hidden) poll(); }, 3000);
+  if (!myName) askName(); else ta.focus();
 })();
 </script>
 </body>
