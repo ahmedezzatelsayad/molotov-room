@@ -201,7 +201,7 @@
       var r = await fetch(API + '/session?token=' + encodeURIComponent(token));
       if (!r.ok) { token=''; try{localStorage.removeItem('mr.token.v1');}catch(e){} showCard('join'); return false; }
       var d = await r.json();
-      setMe({name:d.name, role:d.role}); hideGate(); ta.focus(); return true;
+      setMe({name:d.name, role:d.role}); hideGate(); render(); poll(); ta.focus(); return true;
     } catch(e) { showCard('join'); return false; }
   }
 
@@ -339,9 +339,10 @@
   }
 
   async function poll(){
+    if (!me) return;
     try {
-      var r = await fetch(API + '/feed?since=' + lastId, { headers: {'x-room-key': key} });
-      if (r.status === 401) { statusEl.textContent='اللينك مش مظبوط'; online(false); return; }
+      var r = await fetch(API + '/feed?since=' + lastId + '&t=' + encodeURIComponent(token), { headers: {'x-room-key': key} });
+      if (r.status === 403 || r.status === 401) { statusEl.textContent='محتاج دخول بالكود'; online(false); return; }
       var d = await r.json(); online(true); merge(d.messages || []);
       if (!busy) statusEl.textContent = me ? (me.name) : 'في الروم';
     } catch(e) { online(false); statusEl.textContent='الاتصال وقع'; }
@@ -349,7 +350,7 @@
 
   async function renderStats(){
     try {
-      var r = await fetch(API + '/stats', { headers: {'x-room-key': key} });
+      var r = await fetch(API + '/stats?t=' + encodeURIComponent(token), { headers: {'x-room-key': key} });
       var d = await r.json();
       if (!d.ok) throw new Error('stats');
       statsEl.innerHTML = '';
@@ -455,7 +456,6 @@
   });
 
   render();
-  poll();
   setInterval(function(){ if(!document.hidden && me) poll(); }, 3000);
   setInterval(function(){ if(!document.hidden && tab==='stats') renderStats(); }, 20000);
   restore();
