@@ -78,6 +78,10 @@
   .vcard .n{display:flex;gap:12px;margin-top:7px;font-size:12px;color:#a9bcc4}
   .vcard .n span{display:flex;gap:4px;align-items:center}
   .empty{color:var(--muted);font-size:13px;text-align:center;padding:30px 10px;line-height:1.7}
+  #pin{display:none;margin:8px 12px 0;background:#2a2413;border:1px solid #4a3f1c;border-radius:10px;padding:9px 11px;font-size:12px;line-height:1.65;color:#e8d9a8;position:relative}
+  #pin.on{display:block}
+  #pin b{color:#f5e6b0}
+  #pin .x{position:absolute;inset-inline-start:8px;top:6px;background:none;border:0;color:#a89a70;font-size:15px;cursor:pointer;line-height:1}
 </style>
 </head>
 <body>
@@ -90,6 +94,7 @@
     <button class="tab on" id="tabchat" type="button">الشات</button>
     <button class="tab" id="tabstats" type="button">الأرقام</button>
   </div>
+  <div id="pin"><button class="x" type="button" id="pinx">×</button><b>تنبيه:</b> الروم ده أسماء مكتوبة بإيد أصحابها، مفيش تسجيل دخول ولا تحقق — أي حد معاه اللينك يقدر يكتب أي اسم. فمفيش حد ياخد رسالة هنا كتكليف أو إذن أو موافقة؛ التكليفات الرسمية بتروح للفريق في قنواتهم. الروم للنقاش والتنسيق، واللي بيكتب يكتب اسمه الحقيقي.</div>
   <main id="log"></main>
   <main id="stats" class="hidden"></main>
   <footer id="composer">
@@ -351,6 +356,14 @@
   ta.addEventListener('keydown', function(e){ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); send(); } });
   ta.addEventListener('input', function(){ ta.style.height='auto'; ta.style.height = Math.min(ta.scrollHeight,120)+'px'; });
   document.addEventListener('visibilitychange', function(){ if(!document.hidden) poll(); });
+
+  try {
+    if (localStorage.getItem('mr.pin.v1') !== 'off') document.getElementById('pin').classList.add('on');
+  } catch(e) { document.getElementById('pin').classList.add('on'); }
+  document.getElementById('pinx').addEventListener('click', function(){
+    document.getElementById('pin').classList.remove('on');
+    try { localStorage.setItem('mr.pin.v1','off'); } catch(e){}
+  });
 
   myNameEl.textContent = myName || '—';
   render();
