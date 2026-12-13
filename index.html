@@ -377,14 +377,49 @@
     if(changed) render();
   }
 
-  async function poll(){
-    if (!me) return;
+  var polling = false, pollFails = 0;
+
+  async function checkSession(){
     try {
-      var r = await fetch(API + '/feed?since=' + lastId + '&t=' + encodeURIComponent(token), { headers: {'x-room-key': key} });
-      if (r.status === 403 || r.status === 401) { statusEl.textContent='محتاج دخول بالكود'; online(false); return; }
-      var d = await r.json(); online(true); merge(d.messages || []);
-      if (!busy) statusEl.textContent = me ? (me.name) : 'في الروم';
-    } catch(e) { online(false); statusEl.textContent='الاتصال وقع'; }
+      var ctl2 = new AbortController();
+      var t2 = setTimeout(function(){ try{ ctl2.abort(); }catch(e){} }, 8000);
+      var r2 = await fetch(API + '/session?token=' + encodeURIComponent(token), { headers:{'x-room-key': key}, signal: ctl2.signal, cache:'no-store' });
+      clearTimeout(t2);
+      if (!r2.ok) return false;
+      var d2 = await r2.json();
+      if (d2 && d2.ok && d2.name) { setMe({name:d2.name, role:d2.role}); return true; }
+      return false;
+    } catch(e) { return true; }
+  }
+
+  async function poll(){
+    if (!me || polling) return;
+    polling = true;
+    var ctl = new AbortController();
+    var to = setTimeout(function(){ try{ ctl.abort(); }catch(e){} }, 12000);
+    try {
+      var r = await fetch(API + '/feed?since=' + lastId + '&t=' + encodeURIComponent(token), { headers: {'x-room-key': key}, signal: ctl.signal, cache: 'no-store' });
+      clearTimeout(to);
+      if (r.status === 401 || r.status === 403) {
+        pollFails++;
+        var alive = await checkSession();
+        if (!alive) {
+          token=''; try{ localStorage.removeItem('mr.token.v1'); }catch(e){}
+          online(false); showCard('login'); statusEl.textContent='محتاج دخول تاني';
+        } else { online(false); statusEl.textContent='بيعيد الاتصال…'; }
+        return;
+      }
+      if (!r.ok) throw new Error('http ' + r.status);
+      var d = await r.json();
+      online(true); pollFails = 0; merge(d.messages || []);
+      if (!busy) statusEl.textContent = me ? me.name : 'في الروم';
+    } catch(e) {
+      pollFails++;
+      online(false);
+      statusEl.textContent = pollFails > 1 ? ('بيعيد الاتصال… (' + pollFails + ')') : 'بيعيد الاتصال…';
+    } finally {
+      clearTimeout(to); polling = false;
+    }
   }
 
   async function renderStats(){
@@ -476,6 +511,7 @@
       if (r.status===403) throw new Error('لازم تدخل بالكود والـPIN الأول');
       if (!r.ok) throw new Error('مش قادرة أبعت دلوقتي');
       var d = await r.json(); temp.id = d.id; if (d.id>lastId) lastId=d.id;
+      try { localStorage.removeItem('mr.draft.v1'); } catch(e){}
       statusEl.textContent='تم الإرسال'; poll();
     } catch(e) {
       msgs = msgs.filter(function(m){ return m.id!==temp.id; }); render();
@@ -485,7 +521,14 @@
 
   form.addEventListener('submit', function(e){ e.preventDefault(); send(); });
   ta.addEventListener('keydown', function(e){ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); send(); } });
-  ta.addEventListener('input', function(){ ta.style.height='auto'; ta.style.height = Math.min(ta.scrollHeight,120)+'px'; });
+  ta.addEventListener('input', function(){
+    ta.style.height='auto'; ta.style.height = Math.min(ta.scrollHeight,120)+'px';
+    try { localStorage.setItem('mr.draft.v1', ta.value); } catch(e){}
+  });
+  try {
+    var dft = localStorage.getItem('mr.draft.v1');
+    if (dft) { ta.value = dft; ta.style.height='auto'; ta.style.height = Math.min(ta.scrollHeight,120)+'px'; }
+  } catch(e) {}
   document.addEventListener('visibilitychange', function(){ if(!document.hidden && me) poll(); });
 
   try { if (localStorage.getItem('mr.pin.v1') !== 'off') document.getElementById('pin').classList.add('on'); } catch(e) { document.getElementById('pin').classList.add('on'); }
@@ -495,7 +538,15 @@
   });
 
   render();
-  setInterval(function(){ if(!document.hidden && me) poll(); }, 3000);
+  function pollLoop(){
+    setTimeout(function(){
+      if (!document.hidden && me && navigator.onLine !== false) poll();
+      pollLoop();
+    }, 3000 + Math.floor(Math.random()*2000));
+  }
+  pollLoop();
+  window.addEventListener('online', function(){ if(me){ pollFails = 0; poll(); } });
+  window.addEventListener('offline', function(){ online(false); statusEl.textContent='النت وقع — بستنى يرجع'; });
   setInterval(function(){ if(!document.hidden && tab==='stats') renderStats(); }, 20000);
   restore();
 })();
