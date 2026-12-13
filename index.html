@@ -593,6 +593,10 @@
     var origHide = hideGate;
     hideGate = function(){ origHide(); if (token) btn.style.display = 'block'; };
     window.__nbShowBell = function(on){ btn.style.display = on ? 'block' : 'none'; };
+    try {
+      var origMerge = merge;
+      merge = function(list){ origMerge(list); if (token && btn.style.display !== 'block') btn.style.display = 'block'; };
+    } catch(e) {}
   })();
 
   render();
